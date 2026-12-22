@@ -1,0 +1,9 @@
+municipality_id,municipality_name,health_authority,population_2025,is_fraser_valley
+BC-CHW,Chilliwack,Fraser Health,105000,true
+BC-ABB,Abbotsford,Fraser Health,168000,true
+BC-LNG,Langley,Fraser Health,165000,true
+BC-SRY,Surrey,Fraser Health,665000,true
+BC-VAN,Vancouver,Vancouver Coastal Health,705000,false
+BC-VIC,Victoria,Island Health,420000,false
+BC-KEL,Kelowna,Interior Health,162000,false
+BC-PRG,Prince George,Northern Health,82000,false

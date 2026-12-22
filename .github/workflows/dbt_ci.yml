@@ -1,0 +1,54 @@
+name: dbt Build & Data Quality CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  dbt-postgres-ci:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dbt_user
+          POSTGRES_PASSWORD: dbt_ci_password
+          POSTGRES_DB: bc_housing_dw
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd="pg_isready -U dbt_user -d bc_housing_dw"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DBT_PROFILES_DIR: ${{ github.workspace }}
+      DBT_PG_HOST: 127.0.0.1
+      DBT_PG_PORT: "5434"
+      DBT_PG_USER: dbt_user
+      DBT_PG_PASSWORD: dbt_ci_password
+      DBT_PG_DBNAME: bc_housing_dw
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dbt-postgres
+        run: |
+          python -m pip install --upgrade pip
+          pip install dbt-core dbt-postgres
+
+      - name: Run full dbt build (seeds, models, snapshots, and data-quality tests)
+        run: dbt build
+
+      - name: Generate dbt lineage documentation
+        run: dbt docs generate

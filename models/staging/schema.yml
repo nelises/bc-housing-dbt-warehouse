@@ -1,0 +1,74 @@
+version: 2
+
+models:
+  - name: stg_bc_municipalities
+    description: Standardized BC municipality reference table mapped to official BC Health Authorities.
+    columns:
+      - name: municipality_id
+        tests:
+          - unique
+          - not_null
+      - name: health_authority
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - Fraser Health
+                - Vancouver Coastal Health
+                - Island Health
+                - Interior Health
+                - Northern Health
+      - name: population_2025
+        tests:
+          - not_null
+
+  - name: stg_homeless_counts
+    description: Deduplicated municipal Point-in-Time homeless counts with validated reporting windows.
+    columns:
+      - name: count_id
+        tests:
+          - unique
+          - not_null
+      - name: municipality_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_bc_municipalities')
+              field: municipality_id
+      - name: total_unhoused_count
+        tests:
+          - not_null
+
+  - name: stg_shelter_capacity
+    description: Annual permanent and winter extreme-weather shelter bed inventory per municipality.
+    columns:
+      - name: shelter_record_id
+        tests:
+          - unique
+          - not_null
+      - name: municipality_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_bc_municipalities')
+              field: municipality_id
+      - name: total_seasonal_beds
+        tests:
+          - not_null
+
+  - name: stg_rental_vacancy
+    description: CMHC-style annual rental vacancy rates and average 1-bedroom rents (CAD).
+    columns:
+      - name: rental_id
+        tests:
+          - unique
+          - not_null
+      - name: municipality_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_bc_municipalities')
+              field: municipality_id
+      - name: avg_1br_rent_cad
+        tests:
+          - not_null

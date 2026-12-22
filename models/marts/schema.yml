@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: int_regional_housing_pressure
+    description: Joined municipal housing pressure metrics with SQL window functions (LAG, rolling averages, per-10k rates).
+    columns:
+      - name: count_id
+        tests:
+          - unique
+          - not_null
+      - name: demand_to_perm_bed_ratio
+        tests:
+          - not_null
+
+  - name: mart_health_authority_housing_kpis
+    description: Governed executive mart aggregating unhoused counts, permanent shelter deficits, and rental pressure across BC Health Authorities.
+    columns:
+      - name: ha_year_key
+        tests:
+          - unique
+          - not_null
+      - name: health_authority
+        tests:
+          - not_null
+      - name: total_unhoused
+        tests:
+          - not_null
+
+  - name: mart_fraser_valley_shelter_gap
+    description: Operational mart for Chilliwack, Abbotsford, Langley, and Surrey tracking permanent shelter-bed deficits and pressure tiers.
+    columns:
+      - name: fraser_valley_record_key
+        tests:
+          - unique
+          - not_null
+      - name: shelter_pressure_tier
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["CRITICAL", "HIGH", "ELEVATED"]

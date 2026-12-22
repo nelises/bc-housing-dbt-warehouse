@@ -1,0 +1,12 @@
+bc_housing_dbt:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('DBT_PG_HOST', '127.0.0.1') }}"
+      user: "{{ env_var('DBT_PG_USER', 'dbt_user') }}"
+      password: "{{ env_var('DBT_PG_PASSWORD', 'dbt_dev_only') }}"
+      port: "{{ env_var('DBT_PG_PORT', '5434') | as_number }}"
+      dbname: "{{ env_var('DBT_PG_DBNAME', 'bc_housing_dw') }}"
+      schema: analytics
+      threads: 4

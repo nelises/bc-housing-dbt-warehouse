@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bc-housing-dbt-pg
+    environment:
+      POSTGRES_USER: ${DBT_PG_USER:-dbt_user}
+      POSTGRES_PASSWORD: ${DBT_PG_PASSWORD:-dbt_dev_only}
+      POSTGRES_DB: ${DBT_PG_DBNAME:-bc_housing_dw}
+    ports:
+      - "127.0.0.1:${DBT_PG_PORT:-5434}:5432"
+    volumes:
+      - bc_housing_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DBT_PG_USER:-dbt_user} -d ${DBT_PG_DBNAME:-bc_housing_dw}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  bc_housing_pg_data:
