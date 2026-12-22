@@ -12,12 +12,13 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values:
-                - Fraser Health
-                - Vancouver Coastal Health
-                - Island Health
-                - Interior Health
-                - Northern Health
+              arguments:
+                values:
+                  - Fraser Health
+                  - Vancouver Coastal Health
+                  - Island Health
+                  - Interior Health
+                  - Northern Health
       - name: population_2025
         tests:
           - not_null
@@ -33,8 +34,9 @@ models:
         tests:
           - not_null
           - relationships:
-              to: ref('stg_bc_municipalities')
-              field: municipality_id
+              arguments:
+                to: ref('stg_bc_municipalities')
+                field: municipality_id
       - name: total_unhoused_count
         tests:
           - not_null
@@ -50,8 +52,9 @@ models:
         tests:
           - not_null
           - relationships:
-              to: ref('stg_bc_municipalities')
-              field: municipality_id
+              arguments:
+                to: ref('stg_bc_municipalities')
+                field: municipality_id
       - name: total_seasonal_beds
         tests:
           - not_null
@@ -67,8 +70,9 @@ models:
         tests:
           - not_null
           - relationships:
-              to: ref('stg_bc_municipalities')
-              field: municipality_id
+              arguments:
+                to: ref('stg_bc_municipalities')
+                field: municipality_id
       - name: avg_1br_rent_cad
         tests:
           - not_null

@@ -37,4 +37,5 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ["CRITICAL", "HIGH", "ELEVATED"]
+              arguments:
+                values: ["CRITICAL", "HIGH", "ELEVATED"]
