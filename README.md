@@ -47,5 +47,12 @@ make build
 make docs
 ```
 
+## Staged Release Roadmap (Unified Civic Analytics & AI Platform)
+
+- [x] **v1.0 (Current):** Layered `dbt` + `PostgreSQL 16` medallion warehouse, SCD Type 2 snapshot, 34 data-quality tests, `ADR-0001`, and GitHub Actions CI.
+- [ ] **v1.1 (Real BC Open Data):** Replace illustrative benchmark seeds with official **BC Housing Point-in-Time Homeless Count** + **CMHC Rental Market Survey** open datasets + automated reproducible fetch/normalization script.
+- [ ] **v2.0 (Orchestration & Policy Simulator):** Add a **Prefect** refresh + statistical anomaly-detection DAG and a Python shelter-deficit forecasting + **Streamlit "What-If" Policy Simulator** (rent/supply scenario sliders per BC municipality & Health Authority).
+- [ ] **v3.0 (Governed Text-to-SQL & Community Brief):** Add a read-only, SQL-guarded Text-to-SQL assistant over governed `dbt` marts + a non-technical community explainer for local Fraser Valley advocates and municipal planners.
+
 ## Architecture Decision Records
 * [ADR-0001: Layered Medallion Warehouse Design & Data Quality Contracts](docs/adr/0001-medallion-warehouse-design.md)
