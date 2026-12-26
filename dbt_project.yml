@@ -1,5 +1,5 @@
 name: bc_housing_dbt
-version: "1.0.0"
+version: "1.1.0"
 config-version: 2
 
 profile: bc_housing_dbt
@@ -30,3 +30,12 @@ models:
 seeds:
   bc_housing_dbt:
     +schema: raw
+
+vars:
+  bc_housing_dbt:
+    snapshot_schema: snapshots
+    # Shelter pressure tiers. Illustrative cut-offs, not a published standard.
+    critical_bed_ratio: 1.75
+    critical_unsheltered_pct: 50.0
+    high_bed_ratio: 1.40
+    high_unsheltered_pct: 40.0

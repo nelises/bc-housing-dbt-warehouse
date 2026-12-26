@@ -25,6 +25,10 @@ models:
 
   - name: stg_homeless_counts
     description: Deduplicated municipal Point-in-Time homeless counts with validated reporting windows.
+    tests:
+      - unique_grain:
+          arguments:
+            columns: [municipality_id, report_year]
     columns:
       - name: count_id
         tests:
@@ -43,6 +47,10 @@ models:
 
   - name: stg_shelter_capacity
     description: Annual permanent and winter extreme-weather shelter bed inventory per municipality.
+    tests:
+      - unique_grain:
+          arguments:
+            columns: [municipality_id, report_year]
     columns:
       - name: shelter_record_id
         tests:
@@ -61,6 +69,10 @@ models:
 
   - name: stg_rental_vacancy
     description: CMHC-style annual rental vacancy rates and average 1-bedroom rents (CAD).
+    tests:
+      - unique_grain:
+          arguments:
+            columns: [municipality_id, report_year]
     columns:
       - name: rental_id
         tests:

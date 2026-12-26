@@ -8,5 +8,5 @@ bc_housing_dbt:
       password: "{{ env_var('DBT_PG_PASSWORD', 'dbt_dev_only') }}"
       port: "{{ env_var('DBT_PG_PORT', '5434') | as_number }}"
       dbname: "{{ env_var('DBT_PG_DBNAME', 'bc_housing_dw') }}"
-      schema: analytics
+      schema: "{{ env_var('DBT_PG_SCHEMA', 'analytics') }}"
       threads: 4

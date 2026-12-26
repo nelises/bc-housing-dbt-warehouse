@@ -1,41 +1,135 @@
 version: 2
 
-models:
-  - name: int_regional_housing_pressure
-    description: Joined municipal housing pressure metrics with SQL window functions (LAG, rolling averages, per-10k rates).
-    columns:
-      - name: count_id
-        tests:
-          - unique
-          - not_null
-      - name: demand_to_perm_bed_ratio
-        tests:
-          - not_null
+# contract.enforced makes dbt refuse to build if a column is added, dropped, or
+# changes type without this file changing too. Dashboards depend on that shape.
 
+models:
   - name: mart_health_authority_housing_kpis
-    description: Governed executive mart aggregating unhoused counts, permanent shelter deficits, and rental pressure across BC Health Authorities.
+    description: >
+      Homelessness, shelter and rent indicators per Health Authority and count year, for tracked municipalities only.
+    config:
+      contract:
+        enforced: true
     columns:
       - name: ha_year_key
-        tests:
-          - unique
-          - not_null
+        data_type: text
+        description: "Primary key: authority name plus year."
+        constraints:
+          - type: primary_key
+        tests: [unique, not_null]
       - name: health_authority
-        tests:
-          - not_null
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: report_year
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: municipalities_tracked
+        data_type: bigint
+        description: "Cities contributing to this row. Read every total against it."
+        constraints:
+          - type: not_null
+      - name: tracked_population_2025
+        data_type: bigint
+      - name: total_unsheltered
+        data_type: bigint
+      - name: total_sheltered
+        data_type: bigint
       - name: total_unhoused
-        tests:
-          - not_null
+        data_type: bigint
+        constraints:
+          - type: not_null
+      - name: total_permanent_beds
+        data_type: bigint
+      - name: total_seasonal_beds
+        data_type: bigint
+      - name: total_permanent_bed_deficit
+        data_type: bigint
+        description: "Sum of local deficits; surpluses do not offset shortages."
+      - name: regional_demand_to_perm_bed_ratio
+        data_type: numeric(10, 3)
+      - name: regional_unsheltered_share_pct
+        data_type: numeric(10, 2)
+      - name: regional_unhoused_per_10k_2025_pop
+        data_type: numeric(10, 2)
+      - name: pop_weighted_vacancy_rate_pct
+        data_type: numeric(10, 2)
+        description: "Weighted by 2025 population, a stand-in for rental units."
+      - name: pop_weighted_1br_rent_cad
+        data_type: numeric(10, 0)
+        description: "Weighted by 2025 population, a stand-in for rental units."
+      - name: regional_unhoused_annualized_pct_change
+        data_type: numeric(10, 2)
+        description: "NULL when the set of tracked cities changed in size."
 
   - name: mart_fraser_valley_shelter_gap
-    description: Operational mart for Chilliwack, Abbotsford, Langley, and Surrey tracking permanent shelter-bed deficits and pressure tiers.
+    description: >
+      Shelter-bed deficits and pressure tiers for Chilliwack, Abbotsford, Langley and Surrey.
+    config:
+      contract:
+        enforced: true
     columns:
       - name: fraser_valley_record_key
-        tests:
-          - unique
-          - not_null
+        data_type: text
+        description: "Primary key; the source count_id."
+        constraints:
+          - type: primary_key
+        tests: [unique, not_null]
+      - name: municipality_id
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: municipality_name
+        data_type: text
+      - name: health_authority
+        data_type: text
+      - name: report_year
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: total_unhoused_count
+        data_type: integer
+        description: "Sheltered plus unsheltered people counted."
+        constraints:
+          - type: not_null
+      - name: unsheltered_count
+        data_type: integer
+      - name: unsheltered_share_pct
+        data_type: numeric(10, 2)
+      - name: unhoused_pct_change_vs_prior
+        data_type: numeric(10, 2)
+        description: "Raw change since the prior count. Gaps vary (2-3 years)."
+      - name: unhoused_annualized_pct_change
+        data_type: numeric(10, 2)
+        description: "Compound annual growth rate. Comparable across periods."
+      - name: unhoused_per_10k_2025_pop
+        data_type: numeric(10, 2)
+        description: "Uses the fixed 2025 population for every year."
+      - name: permanent_shelter_beds
+        data_type: integer
+      - name: winter_extreme_weather_beds
+        data_type: integer
+      - name: permanent_bed_deficit
+        data_type: integer
+        description: "People counted minus permanent beds, floored at 0."
+      - name: demand_to_perm_bed_ratio
+        data_type: numeric(10, 3)
+      - name: vacancy_rate_pct
+        data_type: numeric(10, 2)
+      - name: avg_1br_rent_cad
+        data_type: integer
+      - name: rent_pct_change_vs_prior
+        data_type: numeric(10, 2)
+      - name: rent_annualized_pct_change
+        data_type: numeric(10, 2)
       - name: shelter_pressure_tier
+        data_type: text
+        description: "CRITICAL, HIGH, ELEVATED, or UNKNOWN when an input is missing."
+        constraints:
+          - type: not_null
         tests:
-          - not_null
           - accepted_values:
               arguments:
+                # UNKNOWN is deliberately not accepted: it should stop the build.
                 values: ["CRITICAL", "HIGH", "ELEVATED"]

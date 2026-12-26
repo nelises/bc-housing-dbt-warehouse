@@ -1,0 +1,39 @@
+version: 2
+
+unit_tests:
+  - name: tier_boundaries_are_inclusive_and_unknown_is_explicit
+    model: mart_fraser_valley_shelter_gap
+    given:
+      - input: ref('int_regional_housing_pressure')
+        rows:
+          - {count_id: ratio_at_critical, is_fraser_valley: true, demand_to_perm_bed_ratio: 1.75, unsheltered_share_pct: 10}
+          - {count_id: ratio_below_critical, is_fraser_valley: true, demand_to_perm_bed_ratio: 1.749, unsheltered_share_pct: 10}
+          - {count_id: share_at_critical, is_fraser_valley: true, demand_to_perm_bed_ratio: 1.0, unsheltered_share_pct: 50}
+          - {count_id: share_at_high, is_fraser_valley: true, demand_to_perm_bed_ratio: 1.0, unsheltered_share_pct: 40}
+          - {count_id: below_all, is_fraser_valley: true, demand_to_perm_bed_ratio: 1.399, unsheltered_share_pct: 39.99}
+          - {count_id: no_capacity_data, is_fraser_valley: true, demand_to_perm_bed_ratio: null, unsheltered_share_pct: 10}
+          - {count_id: outside_valley, is_fraser_valley: false, demand_to_perm_bed_ratio: 3.0, unsheltered_share_pct: 90}
+    expect:
+      rows:
+        - {fraser_valley_record_key: ratio_at_critical, shelter_pressure_tier: CRITICAL}
+        - {fraser_valley_record_key: ratio_below_critical, shelter_pressure_tier: HIGH}
+        - {fraser_valley_record_key: share_at_critical, shelter_pressure_tier: CRITICAL}
+        - {fraser_valley_record_key: share_at_high, shelter_pressure_tier: HIGH}
+        - {fraser_valley_record_key: below_all, shelter_pressure_tier: ELEVATED}
+        - {fraser_valley_record_key: no_capacity_data, shelter_pressure_tier: UNKNOWN}
+
+  - name: rents_are_weighted_and_changed_panels_are_not_compared
+    description: >
+      Weighted rent = (1000*1 + 2000*3) / 4 = 1750, where a plain mean gives 1500.
+      Town B joins in 2025, so growth must be NULL rather than a coverage artefact.
+    model: mart_health_authority_housing_kpis
+    given:
+      - input: ref('int_regional_housing_pressure')
+        rows:
+          - {municipality_id: A, health_authority: Fraser Health, report_year: 2023, population_2025: 1000, total_unhoused_count: 10, unsheltered_count: 5, avg_1br_rent_cad: 900, vacancy_rate_pct: 1}
+          - {municipality_id: A, health_authority: Fraser Health, report_year: 2025, population_2025: 1000, total_unhoused_count: 10, unsheltered_count: 5, avg_1br_rent_cad: 1000, vacancy_rate_pct: 1}
+          - {municipality_id: B, health_authority: Fraser Health, report_year: 2025, population_2025: 3000, total_unhoused_count: 90, unsheltered_count: 5, avg_1br_rent_cad: 2000, vacancy_rate_pct: 1}
+    expect:
+      rows:
+        - {ha_year_key: Fraser Health-2023, municipalities_tracked: 1, pop_weighted_1br_rent_cad: 900, regional_unhoused_annualized_pct_change: null}
+        - {ha_year_key: Fraser Health-2025, municipalities_tracked: 2, pop_weighted_1br_rent_cad: 1750, regional_unhoused_annualized_pct_change: null}
