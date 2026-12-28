@@ -1,10 +1,12 @@
-# BC Housing & Shelter Pressure Warehouse (`dbt` + PostgreSQL)
+# BC Housing & Shelter Pressure Warehouse
 
-A production-structured **Analytics Engineering (`dbt-core` + `PostgreSQL 16`)** data warehouse modeling municipal homelessness counts, permanent vs. extreme-weather shelter bed deficits, and rental market pressure across **British Columbia's 5 Health Authorities**—with a dedicated operational mart for the **Fraser Valley (`Chilliwack, Abbotsford, Langley, Surrey`)**.
+A dbt + PostgreSQL 16 warehouse that joins homelessness counts, shelter beds and rents for eight BC municipalities, and reports where shelter pressure is highest. It has a dedicated table for the Fraser Valley.
 
-> **Data Notice:** Seed tables in `seeds/` use curated, illustrative BC Point-in-Time / CMHC benchmark figures for deterministic offline CI and portfolio demonstration. Swap `seeds/` with official BC Housing / CMHC CSV exports to run against live releases.
+Its focus is trust: **the tests are themselves tested** by breaking the data on purpose and checking that the build fails.
 
-## Lineage DAG
+> **The data is illustrative.** Seed values are plausible placeholders, not official figures. Do not quote them as facts about any city.
+
+## Lineage
 
 ```mermaid
 flowchart LR
@@ -15,7 +17,7 @@ flowchart LR
 
     STG3 --> SNAP["snap_shelter_capacity (SCD Type 2)"]
 
-    STG1 --> INT["int_regional_housing_pressure (LAG, Rolling Avg, Ratios)"]
+    STG1 --> INT["int_regional_housing_pressure (one row per city per count year)"]
     STG2 --> INT
     STG3 --> INT
     STG4 --> INT
@@ -24,35 +26,40 @@ flowchart LR
     INT --> M2["mart_fraser_valley_shelter_gap"]
 ```
 
-## Engineering Highlights
-* **Layered Medallion Modeling:** Clean `raw` (seeds) → `staging` (deduplicated views) → `intermediate` (SQL window functions: `LAG()`, rolling 3-period averages, per-10k population rates) → `marts` (materialized BI tables).
-* **SCD Type 2 Historical Snapshot:** `snapshots/snap_shelter_capacity.sql` tracks point-in-time shelter bed inventory updates.
-* **Reusable DRY SQL Macros:** `safe_divide()` and `pct_change()` prevent division-by-zero bugs across marts.
-* **Automated Data-Quality Contracts:** 20+ schema tests (`unique`, `not_null`, `accepted_values`, `relationships`) + 3 custom singular SQL tests enforcing non-negative bed counts, strict reporting-period boundaries (zero cross-period bleed), and capacity sanity bounds.
-* **GitHub Actions CI:** Spins up an ephemeral `postgres:16-alpine` service container and executes `dbt build` + `dbt docs generate` on every push and pull request.
+## What it does well
 
-## Quickstart
+- **No silent data loss.** The count is the base table and other sources are left-joined, so a missing row fails the build instead of dropping a city.
+- **Fair comparisons over time.** Counts are 2 to 3 years apart, so growth is also given per year. Surrey's 64.6% rise from 2020 to 2023 is 18.1% a year.
+- **History that catches corrections.** The SCD Type 2 snapshot compares the bed numbers themselves, not a timestamp someone may forget to update.
+- **Contracts.** The build fails if a mart's columns or types change without its schema file changing.
+- **Three kinds of checks:** 39 data tests, 4 unit tests of the SQL logic, and 7 planted-fault checks.
+
+## Run it
 
 ```bash
-# 1. Start local PostgreSQL 16 (port 5434)
-make up
-
-# 2. Create venv and install dbt-core + dbt-postgres
-make install
-
-# 3. Run seeds, models, snapshots, and all data-quality tests
-make build
-
-# 4. Generate interactive dbt lineage documentation
-make docs
+make install        # dbt and the Postgres adapter
+make up             # Postgres on port 5434
+make build          # load, transform, test
+make verify-gates   # plant 7 faults in throwaway schemas; each must be caught
+make docs           # browsable lineage and column docs
 ```
 
-## Staged Release Roadmap (Unified Civic Analytics & AI Platform)
+## Known limitations
 
-- [x] **v1.0 (Current):** Layered `dbt` + `PostgreSQL 16` medallion warehouse, SCD Type 2 snapshot, 34 data-quality tests, `ADR-0001`, and GitHub Actions CI.
-- [ ] **v1.1 (Real BC Open Data):** Replace illustrative benchmark seeds with official **BC Housing Point-in-Time Homeless Count** + **CMHC Rental Market Survey** open datasets + automated reproducible fetch/normalization script.
-- [ ] **v2.0 (Orchestration & Policy Simulator):** Add a **Prefect** refresh + statistical anomaly-detection DAG and a Python shelter-deficit forecasting + **Streamlit "What-If" Policy Simulator** (rent/supply scenario sliders per BC municipality & Health Authority).
-- [ ] **v3.0 (Governed Text-to-SQL & Community Brief):** Add a read-only, SQL-guarded Text-to-SQL assistant over governed `dbt` marts + a non-technical community explainer for local Fraser Valley advocates and municipal planners.
+- Placeholder data. Loading official releases is the next step.
+- Four of the five Health Authorities are represented by one city, so those rows are not authority-wide totals. Check `municipalities_tracked`.
+- Rates per 10,000 use the 2025 population for every year, and the column name says so.
+- Regional rents are weighted by population because rental-unit counts are not loaded.
+- Pressure-tier cut-offs are my own, set in `dbt_project.yml`. They are not a published standard.
 
-## Architecture Decision Records
-* [ADR-0001: Layered Medallion Warehouse Design & Data Quality Contracts](docs/adr/0001-medallion-warehouse-design.md)
+## Roadmap
+
+- [x] **v1.1** Fault-tested quality gates, contracts, unit tests, annualized trends
+- [ ] **v1.2** Official count and CMHC rental data, with a repeatable download script
+- [ ] **v2.0** Scheduled refresh and anomaly alerts
+
+## Design records
+
+- [ADR-0001: Layered warehouse design](docs/adr/0001-medallion-warehouse-design.md)
+- [ADR-0002: Fail loudly, and test the tests](docs/adr/0002-fail-loudly-and-test-the-tests.md)
+- [Changelog](CHANGELOG.md)

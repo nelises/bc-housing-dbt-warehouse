@@ -1,6 +1,6 @@
 # ADR-0001: Layered Medallion Warehouse Design & Data Quality Contracts
 
-* **Status:** Accepted
+* **Status:** Accepted, amended by [ADR-0002](0002-fail-loudly-and-test-the-tests.md)
 * **Date:** 2026-12-21
 * **Owner:** Nicole Shantz
 

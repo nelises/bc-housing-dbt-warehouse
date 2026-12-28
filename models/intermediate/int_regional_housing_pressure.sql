@@ -1,3 +1,9 @@
+-- Grain: one row per municipality per Point-in-Time (PIT) count year.
+--
+-- The PIT count is the spine. Every other source is LEFT joined to it, so a
+-- missing rent or shelter row leaves visible NULLs that not_null tests catch.
+-- With inner joins the whole municipality-year vanished and every test passed.
+
 with municipalities as (
     select * from {{ ref('stg_bc_municipalities') }}
 ),
@@ -17,7 +23,7 @@ rentals as (
 joined as (
     select
         c.count_id,
-        m.municipality_id,
+        c.municipality_id,
         m.municipality_name,
         m.health_authority,
         m.is_fraser_valley,
@@ -32,18 +38,14 @@ joined as (
         s.winter_extreme_weather_beds,
         s.total_seasonal_beds,
         r.vacancy_rate_pct,
-        r.avg_1br_rent_cad,
-        greatest(c.total_unhoused_count - s.permanent_shelter_beds, 0) as permanent_bed_deficit,
-        {{ safe_divide('c.total_unhoused_count', 's.permanent_shelter_beds', 3) }} as demand_to_perm_bed_ratio,
-        {{ safe_divide('c.unsheltered_count * 100.0', 'c.total_unhoused_count', 2) }} as unsheltered_share_pct,
-        {{ safe_divide('c.total_unhoused_count * 10000.0', 'm.population_2025', 2) }} as unhoused_per_10k_pop
+        r.avg_1br_rent_cad
     from counts c
-    inner join municipalities m
+    left join municipalities m
         on c.municipality_id = m.municipality_id
-    inner join shelters s
+    left join shelters s
         on c.municipality_id = s.municipality_id
         and c.report_year = s.report_year
-    inner join rentals r
+    left join rentals r
         on c.municipality_id = r.municipality_id
         and c.report_year = r.report_year
 ),
@@ -51,23 +53,19 @@ joined as (
 windowed as (
     select
         *,
-        lag(total_unhoused_count) over (
-            partition by municipality_id
-            order by report_year
-        ) as prior_period_unhoused_count,
-        lag(avg_1br_rent_cad) over (
-            partition by municipality_id
-            order by report_year
-        ) as prior_period_1br_rent_cad,
-        round(
-            avg(total_unhoused_count) over (
-                partition by municipality_id
-                order by report_year
-                rows between 2 preceding and current row
-            )::numeric,
-            1
-        ) as rolling_3_period_avg_unhoused
+        lag(total_unhoused_count) over municipality_history as prior_period_unhoused_count,
+        lag(avg_1br_rent_cad) over municipality_history as prior_period_1br_rent_cad,
+        report_year - lag(report_year) over municipality_history as years_since_prior_count,
+        round(avg(total_unhoused_count) over trailing_3_counts, 1) as rolling_3_period_avg_unhoused,
+        count(*) over trailing_3_counts as periods_in_rolling_avg
     from joined
+    window
+        municipality_history as (partition by municipality_id order by report_year),
+        trailing_3_counts as (
+            partition by municipality_id
+            order by report_year
+            rows between 2 preceding and current row
+        )
 )
 
 select
@@ -84,16 +82,34 @@ select
     sheltered_count,
     total_unhoused_count,
     prior_period_unhoused_count,
-    {{ pct_change('total_unhoused_count', 'prior_period_unhoused_count', 2) }} as unhoused_pct_change_vs_prior,
+    years_since_prior_count,
+    {{ pct_change('total_unhoused_count', 'prior_period_unhoused_count') }}
+        as unhoused_pct_change_vs_prior,
+    {{ annualized_pct_change('total_unhoused_count', 'prior_period_unhoused_count', 'years_since_prior_count') }}
+        as unhoused_annualized_pct_change,
     rolling_3_period_avg_unhoused,
+    periods_in_rolling_avg,
     permanent_shelter_beds,
     winter_extreme_weather_beds,
     total_seasonal_beds,
-    permanent_bed_deficit,
-    demand_to_perm_bed_ratio,
-    unsheltered_share_pct,
-    unhoused_per_10k_pop,
+    -- CASE, not a bare GREATEST: Postgres GREATEST ignores NULLs, so
+    -- greatest(NULL, 0) = 0 would report "no deficit" when capacity is unknown.
+    case
+        when permanent_shelter_beds is not null
+            then greatest(total_unhoused_count - permanent_shelter_beds, 0)
+    end as permanent_bed_deficit,
+    {{ safe_divide('total_unhoused_count', 'permanent_shelter_beds', 3) }}
+        as demand_to_perm_bed_ratio,
+    {{ safe_divide('unsheltered_count * 100', 'total_unhoused_count', 2) }}
+        as unsheltered_share_pct,
+    -- Fixed 2025 denominator for every year, and named so nobody mistakes it
+    -- for a true annual rate. Growth here reflects counts, not population.
+    {{ safe_divide('total_unhoused_count * 10000', 'population_2025', 2) }}
+        as unhoused_per_10k_2025_pop,
     vacancy_rate_pct,
     avg_1br_rent_cad,
-    {{ pct_change('avg_1br_rent_cad', 'prior_period_1br_rent_cad', 2) }} as rent_pct_change_vs_prior
+    {{ pct_change('avg_1br_rent_cad', 'prior_period_1br_rent_cad') }}
+        as rent_pct_change_vs_prior,
+    {{ annualized_pct_change('avg_1br_rent_cad', 'prior_period_1br_rent_cad', 'years_since_prior_count') }}
+        as rent_annualized_pct_change
 from windowed

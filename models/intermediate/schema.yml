@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: int_regional_housing_pressure
+    description: >
+      One row per municipality per Point-in-Time count year, joining counts to
+      shelter capacity and rental market data and adding trend metrics.
+    tests:
+      - unique_grain:
+          arguments:
+            columns: [municipality_id, report_year]
+    columns:
+      - name: count_id
+        tests: [unique, not_null]
+      # These not_null tests are what make the LEFT joins safe: they turn a
+      # missing source row into a failed build instead of a silent gap.
+      - name: municipality_name
+        tests: [not_null]
+      - name: permanent_shelter_beds
+        tests: [not_null]
+      - name: avg_1br_rent_cad
+        tests: [not_null]
+      - name: vacancy_rate_pct
+        tests: [not_null]
+      - name: years_since_prior_count
+        description: Years since this municipality's previous count. NULL for its first.
+      - name: unhoused_annualized_pct_change
+        description: Compound annual growth rate. Use this, not the raw change, to compare periods.
+      - name: periods_in_rolling_avg
+        description: Counts inside the rolling average (1 to 3). Below 3 means a partial window.
+      - name: permanent_bed_deficit
+        description: People counted minus permanent beds, floored at 0. NULL if capacity is unknown.
+      - name: unhoused_per_10k_2025_pop
+        description: Count per 10,000 residents using the fixed 2025 population for all years.

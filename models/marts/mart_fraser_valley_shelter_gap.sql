@@ -1,5 +1,10 @@
+-- Grain: one row per Fraser Valley municipality per PIT count year.
+-- Tier thresholds are project variables (dbt_project.yml): they are policy
+-- choices, so changing one should be a reviewed config diff, not a SQL edit.
+
 with regional as (
     select * from {{ ref('int_regional_housing_pressure') }}
+    where is_fraser_valley
 )
 
 select
@@ -12,7 +17,8 @@ select
     unsheltered_count,
     unsheltered_share_pct,
     unhoused_pct_change_vs_prior,
-    unhoused_per_10k_pop,
+    unhoused_annualized_pct_change,
+    unhoused_per_10k_2025_pop,
     permanent_shelter_beds,
     winter_extreme_weather_beds,
     permanent_bed_deficit,
@@ -20,11 +26,18 @@ select
     vacancy_rate_pct,
     avg_1br_rent_cad,
     rent_pct_change_vs_prior,
+    rent_annualized_pct_change,
     case
-        when demand_to_perm_bed_ratio >= 1.75 or unsheltered_share_pct >= 50.0 then 'CRITICAL'
-        when demand_to_perm_bed_ratio >= 1.40 or unsheltered_share_pct >= 40.0 then 'HIGH'
+        -- Must come first: comparisons with NULL are not true, so unknown
+        -- inputs would otherwise fall through to the lowest tier.
+        when demand_to_perm_bed_ratio is null or unsheltered_share_pct is null
+            then 'UNKNOWN'
+        when demand_to_perm_bed_ratio >= {{ var('critical_bed_ratio') }}
+            or unsheltered_share_pct >= {{ var('critical_unsheltered_pct') }}
+            then 'CRITICAL'
+        when demand_to_perm_bed_ratio >= {{ var('high_bed_ratio') }}
+            or unsheltered_share_pct >= {{ var('high_unsheltered_pct') }}
+            then 'HIGH'
         else 'ELEVATED'
     end as shelter_pressure_tier
 from regional
-where is_fraser_valley = true
-order by report_year desc, demand_to_perm_bed_ratio desc

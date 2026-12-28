@@ -1,0 +1,47 @@
+version: 2
+
+# Unit tests run the SQL on small made-up rows with hand-calculated answers.
+# Data tests ask "is today's data valid?"; these ask "is the logic right?".
+
+unit_tests:
+  - name: annualizes_growth_over_uneven_gaps
+    description: 100 -> 121 over 2 years is 21% raw but 10% per year.
+    model: int_regional_housing_pressure
+    given:
+      - input: ref('stg_bc_municipalities')
+        rows:
+          - {municipality_id: A, municipality_name: Town A, health_authority: Fraser Health, population_2025: 10000, is_fraser_valley: true}
+      - input: ref('stg_homeless_counts')
+        rows:
+          - {count_id: c1, municipality_id: A, report_year: 2023, unsheltered_count: 40, sheltered_count: 60, total_unhoused_count: 100}
+          - {count_id: c2, municipality_id: A, report_year: 2025, unsheltered_count: 50, sheltered_count: 71, total_unhoused_count: 121}
+      - input: ref('stg_shelter_capacity')
+        rows:
+          - {municipality_id: A, report_year: 2023, permanent_shelter_beds: 120, winter_extreme_weather_beds: 10, total_seasonal_beds: 130}
+          - {municipality_id: A, report_year: 2025, permanent_shelter_beds: 100, winter_extreme_weather_beds: 10, total_seasonal_beds: 110}
+      - input: ref('stg_rental_vacancy')
+        rows:
+          - {municipality_id: A, report_year: 2023, vacancy_rate_pct: 1.0, avg_1br_rent_cad: 1000}
+          - {municipality_id: A, report_year: 2025, vacancy_rate_pct: 2.0, avg_1br_rent_cad: 1210}
+    expect:
+      rows:
+        - {count_id: c1, years_since_prior_count: null, unhoused_pct_change_vs_prior: null, unhoused_annualized_pct_change: null, permanent_bed_deficit: 0, periods_in_rolling_avg: 1, unhoused_per_10k_2025_pop: "100.00"}
+        - {count_id: c2, years_since_prior_count: 2, unhoused_pct_change_vs_prior: "21.00", unhoused_annualized_pct_change: "10.00", permanent_bed_deficit: 21, periods_in_rolling_avg: 2, unhoused_per_10k_2025_pop: "121.00"}
+
+  - name: missing_sources_keep_the_row_and_stay_null
+    description: Unknown capacity must be NULL, never a deficit of 0.
+    model: int_regional_housing_pressure
+    given:
+      - input: ref('stg_bc_municipalities')
+        rows:
+          - {municipality_id: A, municipality_name: Town A, health_authority: Fraser Health, population_2025: 10000, is_fraser_valley: true}
+      - input: ref('stg_homeless_counts')
+        rows:
+          - {count_id: c1, municipality_id: A, report_year: 2025, unsheltered_count: 40, sheltered_count: 60, total_unhoused_count: 100}
+      - input: ref('stg_shelter_capacity')
+        rows: []
+      - input: ref('stg_rental_vacancy')
+        rows: []
+    expect:
+      rows:
+        - {count_id: c1, total_unhoused_count: 100, permanent_shelter_beds: null, permanent_bed_deficit: null, demand_to_perm_bed_ratio: null, avg_1br_rent_cad: null}

@@ -1,4 +1,8 @@
--- Sanity check: sheltered individuals should not exceed total permanent + winter extreme-weather capacity.
+-- WARN, not ERROR. PIT "sheltered" totals can legitimately include people in
+-- hospitals, detox, or transition houses, who do not occupy a counted shelter
+-- bed. An excess deserves a look; it does not prove the data is wrong.
+{{ config(severity='warn') }}
+
 select
     municipality_id,
     report_year,
